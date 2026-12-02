@@ -25,12 +25,13 @@ class DatabaseSeeder extends Seeder
             ]
         );
 
-        // Pengaturan Toko
+        // Pengaturan Mitra Toko Firman (sesuai PPT NaikOmzet)
         $settings = [
+            'app_name' => 'NaikOmzet',
             'store_name' => 'Toko Firman',
-            'tagline' => 'Grosir & Sembako Terpercaya untuk Warung, Usaha Kuliner, dan Rumah Tangga',
+            'tagline' => 'Smart Cashier Berbasis Digital untuk Meningkatkan Efisiensi Pengelolaan Penjualan UMKM',
             'whatsapp' => '6282280666436',
-            'address' => 'Jl. Raya Pasar Induk No. 45, Kec. Sukamaju, Kota Bandar Lampung',
+            'address' => 'Labuhan Ratu, Kecamatan Kedaton, Kota Bandar Lampung (tepat di seberang Mie Goyang Palapa)',
             'open_hours' => 'Setiap Hari, 06.00 – 17.00 WIB',
             'hero_image' => '/images/hero-toko.jpg',
         ];

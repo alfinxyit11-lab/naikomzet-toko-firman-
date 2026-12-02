@@ -25,8 +25,8 @@ const submit = () => {
                     <ShoppingBag class="w-6 h-6" />
                 </div>
                 <div>
-                    <h1 class="font-extrabold text-xl text-stone-900">Panel Admin</h1>
-                    <p class="text-xs text-stone-500">Toko Firman — Grosir & Sembako</p>
+                    <h1 class="font-extrabold text-xl text-stone-900">NaikOmzet</h1>
+                    <p class="text-xs text-stone-500">Smart Cashier &bull; Mitra Toko Firman</p>
                 </div>
             </div>
 

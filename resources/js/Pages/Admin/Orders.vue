@@ -1,7 +1,7 @@
 <script setup>
 import { Head, router } from '@inertiajs/vue3';
 import AdminLayout from '../../Layouts/AdminLayout.vue';
-import { formatRupiah } from '../../composables/useCart';
+import { formatRupiah } from '../../utils/format';
 
 defineProps({
     orders: Array,

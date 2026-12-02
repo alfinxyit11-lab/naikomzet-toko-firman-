@@ -2,7 +2,7 @@ import { createApp, h } from 'vue';
 import { createInertiaApp } from '@inertiajs/vue3';
 
 createInertiaApp({
-    title: (title) => (title ? `${title} — Toko Firman` : 'Toko Firman — Grosir & Sembako Terpercaya'),
+    title: (title) => (title ? `${title} — NaikOmzet` : 'NaikOmzet — Smart Cashier Toko Firman'),
     resolve: (name) => {
         const pages = import.meta.glob('./Pages/**/*.vue', { eager: true });
         return pages[`./Pages/${name}.vue`];

@@ -3,7 +3,7 @@ import { ref } from 'vue';
 import { Head, router } from '@inertiajs/vue3';
 import { Download, Printer, Banknote, ShoppingBag, Package, TrendingUp } from 'lucide-vue-next';
 import AdminLayout from '../../Layouts/AdminLayout.vue';
-import { formatRupiah } from '../../composables/useCart';
+import { formatRupiah } from '../../utils/format';
 
 const props = defineProps({
     filters: Object,

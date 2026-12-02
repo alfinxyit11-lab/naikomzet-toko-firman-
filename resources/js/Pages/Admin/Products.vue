@@ -3,7 +3,7 @@ import { ref, computed } from 'vue';
 import { Head, router, useForm } from '@inertiajs/vue3';
 import { Plus, Pencil, Trash2, X, PackagePlus, Upload } from 'lucide-vue-next';
 import AdminLayout from '../../Layouts/AdminLayout.vue';
-import { formatRupiah } from '../../composables/useCart';
+import { formatRupiah } from '../../utils/format';
 
 const props = defineProps({
     products: Array,

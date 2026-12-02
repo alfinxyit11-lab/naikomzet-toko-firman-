@@ -28,7 +28,7 @@ const navItems = [
     { href: '/admin/kasir', label: 'Kasir (POS)', icon: MonitorSmartphone },
     { href: '/admin/produk', label: 'Produk & Stok', icon: Package },
     { href: '/admin/kategori', label: 'Kategori', icon: Tags },
-    { href: '/admin/pesanan', label: 'Pesanan', icon: ClipboardList },
+    { href: '/admin/pesanan', label: 'Riwayat Transaksi', icon: ClipboardList },
     { href: '/admin/laporan', label: 'Laporan Pendapatan', icon: BarChart3 },
 ];
 
@@ -47,8 +47,8 @@ const isActive = (item) => {
                     <ShoppingBag class="w-5 h-5" />
                 </div>
                 <div>
-                    <div class="font-extrabold text-white leading-tight">Toko Firman</div>
-                    <div class="text-[11px] text-emerald-400 font-semibold">PANEL ADMIN</div>
+                    <div class="font-extrabold text-white leading-tight">NaikOmzet</div>
+                    <div class="text-[11px] text-emerald-400 font-semibold">TOKO FIRMAN &bull; KASIR</div>
                 </div>
             </div>
 

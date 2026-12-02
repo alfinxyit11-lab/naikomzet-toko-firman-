@@ -3,7 +3,7 @@ import { ref, computed } from 'vue';
 import { Head, Link } from '@inertiajs/vue3';
 import { Package, Tags, ClipboardList, Banknote, AlertTriangle, TrendingUp } from 'lucide-vue-next';
 import AdminLayout from '../../Layouts/AdminLayout.vue';
-import { formatRupiah } from '../../composables/useCart';
+import { formatRupiah } from '../../utils/format';
 
 const props = defineProps({
     stats: Object,
