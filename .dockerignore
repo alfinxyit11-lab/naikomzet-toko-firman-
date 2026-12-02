@@ -1,0 +1,8 @@
+node_modules
+vendor
+_react_archive
+assets_backup
+.git
+.env
+storage/*.key
+public/build
