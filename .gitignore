@@ -14,6 +14,8 @@
 /.zed
 /auth.json
 /node_modules
+/_react_archive
+/assets_backup
 /public/build
 /public/fonts-manifest.dev.json
 /public/hot
