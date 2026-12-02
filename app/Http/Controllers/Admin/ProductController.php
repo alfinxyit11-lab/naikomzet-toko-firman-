@@ -117,4 +117,15 @@ class ProductController extends Controller
 
         return back()->with('success', 'Produk berhasil dihapus.');
     }
+
+    public function addStock(Request $request, Product $product): RedirectResponse
+    {
+        $validated = $request->validate([
+            'added_stock' => ['required', 'integer', 'min:1', 'max:10000'],
+        ]);
+
+        $product->increment('stock', (int) $validated['added_stock']);
+
+        return back()->with('success', "Stok {$product->name} berhasil ditambah +{$validated['added_stock']} (Total: {$product->fresh()->stock}).");
+    }
 }

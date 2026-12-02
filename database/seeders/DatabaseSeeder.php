@@ -297,6 +297,48 @@ class DatabaseSeeder extends Seeder
                 'unit_price' => $seededProducts[6]->wholesale_price,
                 'subtotal' => 10 * $seededProducts[6]->wholesale_price,
             ]);
+
+            // Data historis transaksi agar grafik harian, mingguan, bulanan, dan tahunan langsung informatif
+            $historicalSamples = [
+                ['code' => 'POS-HIST-001', 'name' => 'Warung Berkah', 'days_ago' => 1, 'idx' => 2, 'qty' => 3],
+                ['code' => 'POS-HIST-002', 'name' => 'Ibu Ratna', 'days_ago' => 2, 'idx' => 4, 'qty' => 4],
+                ['code' => 'POS-HIST-003', 'name' => 'Toko Jaya', 'days_ago' => 4, 'idx' => 0, 'qty' => 6],
+                ['code' => 'POS-HIST-004', 'name' => 'Warung Mbak Yuni', 'days_ago' => 10, 'idx' => 3, 'qty' => 8],
+                ['code' => 'POS-HIST-005', 'name' => 'Kantin Harapan', 'days_ago' => 22, 'idx' => 1, 'qty' => 12],
+                ['code' => 'POS-HIST-006', 'name' => 'Agen Sembako Timur', 'days_ago' => 45, 'idx' => 2, 'qty' => 5],
+                ['code' => 'POS-HIST-007', 'name' => 'Warung Sederhana', 'days_ago' => 75, 'idx' => 0, 'qty' => 10],
+            ];
+
+            foreach ($historicalSamples as $sample) {
+                $p = $seededProducts[$sample['idx']];
+                $price = $sample['qty'] >= $p->wholesale_min_qty ? $p->wholesale_price : $p->price;
+                $subtotal = $price * $sample['qty'];
+                $dt = now()->subDays($sample['days_ago']);
+
+                $histOrder = Order::create([
+                    'order_code' => $sample['code'],
+                    'customer_name' => $sample['name'],
+                    'customer_phone' => '081200000000',
+                    'customer_address' => 'Transaksi Kasir Toko Firman',
+                    'delivery_method' => 'pickup',
+                    'status' => 'completed',
+                    'total_amount' => $subtotal,
+                    'created_at' => $dt,
+                    'updated_at' => $dt,
+                ]);
+
+                OrderItem::create([
+                    'order_id' => $histOrder->id,
+                    'product_id' => $p->id,
+                    'product_name' => $p->name,
+                    'unit' => $p->unit,
+                    'quantity' => $sample['qty'],
+                    'unit_price' => $price,
+                    'subtotal' => $subtotal,
+                    'created_at' => $dt,
+                    'updated_at' => $dt,
+                ]);
+            }
         }
     }
 }

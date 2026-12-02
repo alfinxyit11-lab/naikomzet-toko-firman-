@@ -3,7 +3,9 @@
 use App\Http\Controllers\Admin\CategoryController as AdminCategoryController;
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Admin\OrderController as AdminOrderController;
+use App\Http\Controllers\Admin\PosController as AdminPosController;
 use App\Http\Controllers\Admin\ProductController as AdminProductController;
+use App\Http\Controllers\Admin\ReportController as AdminReportController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\OrderController;
@@ -32,7 +34,14 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
     Route::get('/produk', [AdminProductController::class, 'index'])->name('products.index');
     Route::post('/produk', [AdminProductController::class, 'store'])->name('products.store');
     Route::put('/produk/{product}', [AdminProductController::class, 'update'])->name('products.update');
+    Route::patch('/produk/{product}/stok', [AdminProductController::class, 'addStock'])->name('products.addStock');
     Route::delete('/produk/{product}', [AdminProductController::class, 'destroy'])->name('products.destroy');
+
+    Route::get('/kasir', [AdminPosController::class, 'index'])->name('pos.index');
+    Route::post('/kasir', [AdminPosController::class, 'store'])->name('pos.store');
+
+    Route::get('/laporan', [AdminReportController::class, 'index'])->name('reports.index');
+    Route::get('/laporan/export', [AdminReportController::class, 'exportCsv'])->name('reports.export');
 
     Route::get('/kategori', [AdminCategoryController::class, 'index'])->name('categories.index');
     Route::post('/kategori', [AdminCategoryController::class, 'store'])->name('categories.store');

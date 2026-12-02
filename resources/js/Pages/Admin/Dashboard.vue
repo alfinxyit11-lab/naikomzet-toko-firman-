@@ -1,14 +1,36 @@
 <script setup>
+import { ref, computed } from 'vue';
 import { Head, Link } from '@inertiajs/vue3';
-import { Package, Tags, ClipboardList, Banknote, AlertTriangle } from 'lucide-vue-next';
+import { Package, Tags, ClipboardList, Banknote, AlertTriangle, TrendingUp } from 'lucide-vue-next';
 import AdminLayout from '../../Layouts/AdminLayout.vue';
 import { formatRupiah } from '../../composables/useCart';
 
-defineProps({
+const props = defineProps({
     stats: Object,
     lowStockProducts: Array,
     recentOrders: Array,
+    revenueCharts: Object,
 });
+
+const chartPeriod = ref('daily');
+const periodTabs = [
+    { key: 'daily', label: 'Harian (7 Hari)' },
+    { key: 'weekly', label: 'Mingguan (8 Minggu)' },
+    { key: 'monthly', label: 'Bulanan (12 Bulan)' },
+    { key: 'yearly', label: 'Tahunan (5 Tahun)' },
+];
+
+const activeSeries = computed(() => props.revenueCharts?.[chartPeriod.value] || []);
+const maxRevenue = computed(() => {
+    const max = Math.max(...activeSeries.value.map((d) => d.revenue), 0);
+    return max > 0 ? max : 1;
+});
+const periodTotal = computed(() =>
+    activeSeries.value.reduce((sum, item) => sum + item.revenue, 0)
+);
+const periodOrders = computed(() =>
+    activeSeries.value.reduce((sum, item) => sum + item.orders, 0)
+);
 
 const statusColors = {
     pending: 'bg-amber-100 text-amber-800',
@@ -56,11 +78,84 @@ const statusColors = {
 
             <div class="bg-white rounded-2xl p-5 border border-stone-200 shadow-xs">
                 <div class="flex items-center justify-between">
-                    <span class="text-xs font-semibold text-stone-500">Estimasi Omzet</span>
+                    <span class="text-xs font-semibold text-stone-500">Total Omzet</span>
                     <Banknote class="w-5 h-5 text-emerald-700" />
                 </div>
                 <div class="text-2xl font-extrabold text-emerald-700 mt-2">{{ formatRupiah(stats.total_revenue) }}</div>
                 <div class="text-xs text-stone-500 mt-1">Pesanan non-batal</div>
+            </div>
+        </div>
+
+        <!-- Grafik Pendapatan -->
+        <div class="bg-white rounded-2xl border border-stone-200 p-6 shadow-xs">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+                <div>
+                    <h2 class="font-extrabold text-stone-900 flex items-center gap-2 text-base">
+                        <TrendingUp class="w-5 h-5 text-emerald-600" />
+                        Grafik Pendapatan Toko Firman
+                    </h2>
+                    <p class="text-xs text-stone-500 mt-0.5">
+                        Total periode ini: <strong class="text-emerald-700">{{ formatRupiah(periodTotal) }}</strong> ({{ periodOrders }} transaksi)
+                    </p>
+                </div>
+
+                <div class="flex flex-wrap gap-1.5 bg-stone-100 p-1 rounded-xl">
+                    <button
+                        v-for="tab in periodTabs"
+                        :key="tab.key"
+                        type="button"
+                        @click="chartPeriod = tab.key"
+                        :class="
+                            chartPeriod === tab.key
+                                ? 'bg-emerald-700 text-white shadow-xs'
+                                : 'text-stone-600 hover:text-stone-900'
+                        "
+                        class="px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer"
+                    >
+                        {{ tab.label }}
+                    </button>
+                </div>
+            </div>
+
+            <!-- Bar Chart -->
+            <div class="h-64 flex items-end gap-2 sm:gap-4 pt-8 pb-2 border-b border-stone-200 overflow-x-auto">
+                <div
+                    v-for="(item, idx) in activeSeries"
+                    :key="idx"
+                    class="flex-1 min-w-[44px] h-full flex flex-col items-center justify-end group relative"
+                >
+                    <!-- Hover Tooltip -->
+                    <div
+                        class="opacity-0 group-hover:opacity-100 transition pointer-events-none absolute -top-2 bg-stone-900 text-white text-[11px] rounded-lg px-2.5 py-1.5 whitespace-nowrap z-10 shadow-lg"
+                    >
+                        <div class="font-bold">{{ formatRupiah(item.revenue) }}</div>
+                        <div class="text-stone-300 text-[10px]">{{ item.orders }} transaksi</div>
+                    </div>
+
+                    <div class="w-full flex items-end justify-center flex-1">
+                        <div
+                            :style="{
+                                height: item.revenue > 0 ? Math.max(8, Math.round((item.revenue / maxRevenue) * 100)) + '%' : '4px',
+                            }"
+                            :class="
+                                item.revenue > 0
+                                    ? 'bg-gradient-to-t from-emerald-700 to-emerald-400 group-hover:from-amber-500 group-hover:to-amber-300'
+                                    : 'bg-stone-200'
+                            "
+                            class="w-full max-w-[42px] rounded-t-xl transition-all duration-300"
+                        ></div>
+                    </div>
+
+                    <span class="mt-2 text-[11px] font-semibold text-stone-600 text-center truncate max-w-full">
+                        {{ item.label }}
+                    </span>
+                </div>
+            </div>
+
+            <div class="mt-3 flex justify-end">
+                <Link href="/admin/laporan" class="text-xs font-bold text-emerald-700 hover:underline">
+                    Buka Laporan Pendapatan Lengkap &rarr;
+                </Link>
             </div>
         </div>
 

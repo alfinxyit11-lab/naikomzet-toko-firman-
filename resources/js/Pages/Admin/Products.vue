@@ -1,7 +1,7 @@
 <script setup>
-import { ref } from 'vue';
+import { ref, computed } from 'vue';
 import { Head, router, useForm } from '@inertiajs/vue3';
-import { Plus, Pencil, Trash2, X } from 'lucide-vue-next';
+import { Plus, Pencil, Trash2, X, PackagePlus, Upload } from 'lucide-vue-next';
 import AdminLayout from '../../Layouts/AdminLayout.vue';
 import { formatRupiah } from '../../composables/useCart';
 
@@ -12,6 +12,14 @@ const props = defineProps({
 
 const showModal = ref(false);
 const editingProduct = ref(null);
+const previewUrl = ref('');
+
+// Restock Modal
+const showStockModal = ref(false);
+const stockProduct = ref(null);
+const stockForm = useForm({
+    added_stock: 10,
+});
 
 const presetImages = [
     '/images/produk/beras.png',
@@ -41,8 +49,21 @@ const form = useForm({
     is_active: true,
 });
 
+const currentPreview = computed(() => previewUrl.value || form.image_url);
+
+const onFileChange = (e) => {
+    const file = e.target.files[0];
+    form.image_file = file || null;
+    if (file) {
+        previewUrl.value = URL.createObjectURL(file);
+    } else {
+        previewUrl.value = '';
+    }
+};
+
 const openCreate = () => {
     editingProduct.value = null;
+    previewUrl.value = '';
     form.reset();
     form.category_id = props.categories[0]?.id || '';
     form.image_url = '/images/produk/beras.png';
@@ -52,6 +73,7 @@ const openCreate = () => {
 
 const openEdit = (product) => {
     editingProduct.value = product;
+    previewUrl.value = '';
     form.category_id = product.category_id;
     form.name = product.name;
     form.unit = product.unit;
@@ -65,6 +87,20 @@ const openEdit = (product) => {
     form.is_featured = Boolean(product.is_featured);
     form.is_active = Boolean(product.is_active);
     showModal.value = true;
+};
+
+const openRestock = (product) => {
+    stockProduct.value = product;
+    stockForm.added_stock = 10;
+    showStockModal.value = true;
+};
+
+const submitRestock = () => {
+    if (!stockProduct.value) return;
+    stockForm.patch(`/admin/produk/${stockProduct.value.id}/stok`, {
+        preserveScroll: true,
+        onSuccess: () => (showStockModal.value = false),
+    });
 };
 
 const submit = () => {
@@ -92,10 +128,10 @@ const deleteProduct = (product) => {
 </script>
 
 <template>
-    <Head title="Kelola Produk" />
+    <Head title="Kelola Produk & Stok" />
 
     <AdminLayout>
-        <template #title>Kelola Produk Sembako</template>
+        <template #title>Kelola Produk & Stok Barang</template>
 
         <div class="flex justify-between items-center">
             <p class="text-sm text-stone-600">Total {{ products.length }} produk terdaftar di database.</p>
@@ -139,7 +175,20 @@ const deleteProduct = (product) => {
                             <span class="font-bold text-emerald-700">{{ formatRupiah(p.wholesale_price) }}</span>
                             <span class="block text-[11px] text-stone-500">Min. {{ p.wholesale_min_qty }}</span>
                         </td>
-                        <td class="px-4 py-3 font-bold">{{ p.stock }}</td>
+                        <td class="px-4 py-3">
+                            <div class="flex items-center gap-2">
+                                <span class="font-bold">{{ p.stock }}</span>
+                                <button
+                                    type="button"
+                                    @click="openRestock(p)"
+                                    class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-[11px] font-bold cursor-pointer"
+                                    title="Tambah Stok Cepat"
+                                >
+                                    <PackagePlus class="w-3.5 h-3.5" />
+                                    +Stok
+                                </button>
+                            </div>
+                        </td>
                         <td class="px-4 py-3">
                             <span
                                 :class="p.is_active ? 'bg-emerald-100 text-emerald-800' : 'bg-stone-200 text-stone-600'"
@@ -171,7 +220,54 @@ const deleteProduct = (product) => {
             </table>
         </div>
 
-        <!-- Modal Create/Edit -->
+        <!-- Modal Restock Cepat -->
+        <div v-if="showStockModal && stockProduct" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-950/50">
+            <div class="bg-white rounded-3xl max-w-sm w-full p-6 space-y-4 shadow-2xl">
+                <div class="flex items-center justify-between pb-2 border-b border-stone-200">
+                    <h3 class="font-extrabold text-base text-stone-900">Tambah Stok Barang</h3>
+                    <button type="button" @click="showStockModal = false" class="text-stone-400 hover:text-stone-700 cursor-pointer">
+                        <X class="w-5 h-5" />
+                    </button>
+                </div>
+                <div class="text-sm">
+                    <div class="font-bold text-stone-900">{{ stockProduct.name }}</div>
+                    <div class="text-xs text-stone-500">Stok saat ini: <strong>{{ stockProduct.stock }}</strong> ({{ stockProduct.unit }})</div>
+                </div>
+                <form @submit.prevent="submitRestock" class="space-y-3">
+                    <div>
+                        <label class="block text-xs font-bold text-stone-700 mb-1">Jumlah Tambahan Stok *</label>
+                        <input
+                            v-model.number="stockForm.added_stock"
+                            type="number"
+                            min="1"
+                            required
+                            class="w-full px-3 py-2 rounded-xl border border-stone-300 font-bold"
+                        />
+                        <div class="flex gap-1.5 mt-2">
+                            <button
+                                v-for="q in [5, 10, 25, 50]"
+                                :key="q"
+                                type="button"
+                                @click="stockForm.added_stock = q"
+                                class="px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 text-xs font-semibold cursor-pointer"
+                            >
+                                +{{ q }}
+                            </button>
+                        </div>
+                    </div>
+                    <div class="flex justify-end gap-2 pt-2">
+                        <button type="button" @click="showStockModal = false" class="px-4 py-2 rounded-xl bg-stone-100 text-xs font-bold cursor-pointer">
+                            Batal
+                        </button>
+                        <button type="submit" :disabled="stockForm.processing" class="px-4 py-2 rounded-xl bg-emerald-700 text-white text-xs font-bold cursor-pointer">
+                            Simpan Stok
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Modal Create/Edit Produk + Unggah Gambar -->
         <div v-if="showModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-950/50">
             <div class="bg-white rounded-3xl max-w-xl w-full max-h-[90vh] overflow-y-auto p-6 space-y-4 shadow-2xl">
                 <div class="flex items-center justify-between pb-3 border-b border-stone-200">
@@ -223,21 +319,27 @@ const deleteProduct = (product) => {
                         </div>
                     </div>
 
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div>
-                            <label class="block text-xs font-bold text-stone-700 mb-1">Pilih Foto Bawaan</label>
-                            <select v-model="form.image_url" class="w-full px-3 py-2 rounded-xl border border-stone-300">
-                                <option v-for="img in presetImages" :key="img" :value="img">{{ img.replace('/images/produk/', '') }}</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold text-stone-700 mb-1">Atau Upload Foto Baru</label>
-                            <input
-                                type="file"
-                                accept="image/*"
-                                @change="(e) => (form.image_file = e.target.files[0])"
-                                class="w-full text-xs text-stone-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-emerald-50 file:text-emerald-700 file:font-bold"
-                            />
+                    <!-- Unggah Gambar dengan Live Preview -->
+                    <div class="p-3.5 rounded-2xl bg-stone-50 border border-stone-200 flex flex-col sm:flex-row gap-4 items-center">
+                        <img :src="currentPreview" alt="Preview" class="w-24 h-24 rounded-xl object-cover border border-stone-300 bg-white shrink-0" />
+                        <div class="flex-1 space-y-2.5 w-full">
+                            <div>
+                                <label class="block text-xs font-bold text-stone-700 mb-1">Unggah Gambar dari Perangkat</label>
+                                <label class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold cursor-pointer">
+                                    <Upload class="w-3.5 h-3.5" />
+                                    Pilih File Gambar
+                                    <input type="file" accept="image/*" @change="onFileChange" class="hidden" />
+                                </label>
+                                <span v-if="form.image_file" class="ml-2 text-xs text-emerald-700 font-semibold">
+                                    {{ form.image_file.name }}
+                                </span>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-stone-600 mb-1">Atau Pilih Foto Bawaan</label>
+                                <select v-model="form.image_url" @change="previewUrl = ''" class="w-full px-3 py-1.5 rounded-xl border border-stone-300 text-xs bg-white">
+                                    <option v-for="img in presetImages" :key="img" :value="img">{{ img.replace('/images/produk/', '') }}</option>
+                                </select>
+                            </div>
                         </div>
                     </div>
 
