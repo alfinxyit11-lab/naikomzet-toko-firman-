@@ -14,12 +14,14 @@ class OrderItem extends Model
         'unit',
         'quantity',
         'unit_price',
+        'cost_price',
         'subtotal',
     ];
 
     protected $casts = [
         'quantity' => 'integer',
         'unit_price' => 'integer',
+        'cost_price' => 'integer',
         'subtotal' => 'integer',
     ];
 

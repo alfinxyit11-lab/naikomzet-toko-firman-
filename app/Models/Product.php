@@ -12,11 +12,15 @@ class Product extends Model
         'category_id',
         'name',
         'slug',
+        'sku',
+        'barcode',
         'unit',
+        'cost_price',
         'price',
         'wholesale_min_qty',
         'wholesale_price',
         'stock',
+        'min_stock',
         'image',
         'description',
         'is_featured',
@@ -24,10 +28,12 @@ class Product extends Model
     ];
 
     protected $casts = [
+        'cost_price' => 'integer',
         'price' => 'integer',
         'wholesale_min_qty' => 'integer',
         'wholesale_price' => 'integer',
         'stock' => 'integer',
+        'min_stock' => 'integer',
         'is_featured' => 'boolean',
         'is_active' => 'boolean',
     ];
@@ -40,5 +46,10 @@ class Product extends Model
     public function orderItems(): HasMany
     {
         return $this->hasMany(OrderItem::class);
+    }
+
+    public function stockMovements(): HasMany
+    {
+        return $this->hasMany(StockMovement::class);
     }
 }

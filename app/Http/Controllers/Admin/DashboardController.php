@@ -3,49 +3,93 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\Category;
 use App\Models\Order;
+use App\Models\OrderItem;
 use App\Models\Product;
+use App\Models\StockMovement;
 use Carbon\Carbon;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class DashboardController extends Controller
 {
-    public function index(): Response
+    public function index(Request $request): Response
     {
+        $period = $request->query('period', 'today');
+
+        $todayOrders = Order::with('items')
+            ->where('status', '!=', 'cancelled')
+            ->whereDate('created_at', Carbon::today())
+            ->get();
+
+        $todayRevenue = (int) $todayOrders->sum('total_amount');
+        $todayCost = (int) $todayOrders->sum(
+            fn ($o) => $o->items->sum(fn ($i) => $i->cost_price * $i->quantity)
+        );
+        $todayProfit = $todayRevenue - $todayCost;
+
+        $allOrders = Order::with('items')
+            ->where('status', '!=', 'cancelled')
+            ->get();
+
         $stats = [
+            'today_revenue' => $todayRevenue,
+            'today_profit' => $todayProfit,
+            'today_orders' => $todayOrders->count(),
             'total_products' => Product::count(),
             'active_products' => Product::where('is_active', true)->count(),
-            'total_categories' => Category::count(),
-            'pending_orders' => Order::whereIn('status', ['pending', 'confirmed'])->count(),
-            'total_orders' => Order::count(),
-            'total_revenue' => (int) Order::where('status', '!=', 'cancelled')->sum('total_amount'),
+            'total_orders' => $allOrders->count(),
+            'total_revenue' => (int) $allOrders->sum('total_amount'),
+            'low_stock_count' => Product::where('is_active', true)->where('stock', '>', 0)->whereColumn('stock', '<=', 'min_stock')->count(),
+            'out_of_stock_count' => Product::where('is_active', true)->where('stock', '<=', 0)->count(),
         ];
 
         $lowStockProducts = Product::with('category')
-            ->where('stock', '<=', 20)
+            ->where('is_active', true)
+            ->where('stock', '>', 0)
+            ->whereColumn('stock', '<=', 'min_stock')
             ->orderBy('stock')
+            ->limit(6)
+            ->get();
+
+        $outOfStockProducts = Product::with('category')
+            ->where('is_active', true)
+            ->where('stock', '<=', 0)
+            ->orderBy('name')
+            ->limit(6)
+            ->get();
+
+        $topProducts = OrderItem::query()
+            ->whereHas('order', fn ($q) => $q->where('status', '!=', 'cancelled'))
+            ->selectRaw('product_name, unit, SUM(quantity) as total_qty, SUM(subtotal) as total_revenue')
+            ->groupBy('product_name', 'unit')
+            ->orderByDesc('total_qty')
             ->limit(5)
             ->get();
 
         $recentOrders = Order::with('items')
             ->latest()
-            ->limit(5)
+            ->limit(6)
             ->get();
 
-        $orders = Order::where('status', '!=', 'cancelled')
-            ->get(['total_amount', 'created_at']);
+        $recentStockMovements = StockMovement::with(['product', 'user'])
+            ->latest()
+            ->limit(6)
+            ->get();
 
         return Inertia::render('Admin/Dashboard', [
+            'period' => $period,
             'stats' => $stats,
             'lowStockProducts' => $lowStockProducts,
+            'outOfStockProducts' => $outOfStockProducts,
+            'topProducts' => $topProducts,
             'recentOrders' => $recentOrders,
+            'recentStockMovements' => $recentStockMovements,
             'revenueCharts' => [
-                'daily' => $this->buildDailySeries($orders),
-                'weekly' => $this->buildWeeklySeries($orders),
-                'monthly' => $this->buildMonthlySeries($orders),
-                'yearly' => $this->buildYearlySeries($orders),
+                'daily' => $this->buildDailySeries($allOrders),
+                'weekly' => $this->buildWeeklySeries($allOrders),
+                'monthly' => $this->buildMonthlySeries($allOrders),
             ],
         ]);
     }
@@ -73,10 +117,7 @@ class DashboardController extends Controller
         for ($i = 7; $i >= 0; $i--) {
             $start = Carbon::now()->startOfWeek()->subWeeks($i);
             $end = (clone $start)->endOfWeek();
-            $filtered = $orders->filter(function ($o) use ($start, $end) {
-                $dt = Carbon::parse($o->created_at);
-                return $dt->betweenIncluded($start, $end);
-            });
+            $filtered = $orders->filter(fn ($o) => Carbon::parse($o->created_at)->betweenIncluded($start, $end));
             $series[] = [
                 'label' => $start->format('d/m'),
                 'revenue' => (int) $filtered->sum('total_amount'),
@@ -96,22 +137,6 @@ class DashboardController extends Controller
             $filtered = $orders->filter(fn ($o) => Carbon::parse($o->created_at)->format('Y-m') === $key);
             $series[] = [
                 'label' => $month->translatedFormat('M Y'),
-                'revenue' => (int) $filtered->sum('total_amount'),
-                'orders' => $filtered->count(),
-            ];
-        }
-
-        return $series;
-    }
-
-    private function buildYearlySeries($orders): array
-    {
-        $series = [];
-        $currentYear = (int) Carbon::now()->format('Y');
-        for ($y = $currentYear - 4; $y <= $currentYear; $y++) {
-            $filtered = $orders->filter(fn ($o) => (int) Carbon::parse($o->created_at)->format('Y') === $y);
-            $series[] = [
-                'label' => (string) $y,
                 'revenue' => (int) $filtered->sum('total_amount'),
                 'orders' => $filtered->count(),
             ];

@@ -16,11 +16,23 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        // Admin / Pemilik Toko
+        // Admin (Pemilik Toko) & Petugas Kasir
         User::updateOrCreate(
             ['email' => 'admin@tokofirman.id'],
             [
                 'name' => 'Firman (Pemilik Toko)',
+                'role' => 'admin',
+                'is_active' => true,
+                'password' => Hash::make('password'),
+            ]
+        );
+
+        User::updateOrCreate(
+            ['email' => 'kasir@tokofirman.id'],
+            [
+                'name' => 'Petugas Kasir 1',
+                'role' => 'kasir',
+                'is_active' => true,
                 'password' => Hash::make('password'),
             ]
         );
@@ -226,16 +238,22 @@ class DatabaseSeeder extends Seeder
             );
 
             foreach ($entry['products'] as $p) {
+                $skuCode = 'TF-' . str_pad((string) (count($seededProducts) + 1), 3, '0', STR_PAD_LEFT);
+                $barcode = '899100200' . str_pad((string) (count($seededProducts) + 1), 4, '0', STR_PAD_LEFT);
                 $seededProducts[] = Product::updateOrCreate(
                     ['slug' => Str::slug($p['name'])],
                     [
                         'category_id' => $category->id,
                         'name' => $p['name'],
+                        'sku' => $skuCode,
+                        'barcode' => $barcode,
                         'unit' => $p['unit'],
+                        'cost_price' => (int) round($p['price'] * 0.85),
                         'price' => $p['price'],
                         'wholesale_min_qty' => $p['wholesale_min_qty'],
                         'wholesale_price' => $p['wholesale_price'],
                         'stock' => $p['stock'],
+                        'min_stock' => 15,
                         'image' => $p['image'],
                         'description' => $p['description'],
                         'is_featured' => $p['is_featured'],
@@ -340,6 +358,50 @@ class DatabaseSeeder extends Seeder
                     'updated_at' => $dt,
                 ]);
             }
+        }
+        // Backfill cost_price & subtotal_amount pada data order yang sudah ada
+        foreach (Order::with('items.product')->get() as $existingOrder) {
+            foreach ($existingOrder->items as $item) {
+                if ($item->cost_price == 0 && $item->product) {
+                    $item->update(['cost_price' => $item->product->cost_price]);
+                }
+            }
+            if ($existingOrder->subtotal_amount == 0) {
+                $existingOrder->update([
+                    'subtotal_amount' => $existingOrder->total_amount,
+                    'payment_method' => $existingOrder->payment_method ?: 'cash',
+                    'payment_received' => $existingOrder->payment_received ?: $existingOrder->total_amount,
+                ]);
+            }
+        }
+
+        // Sample Supplier & Pelanggan
+        if (\App\Models\Supplier::count() === 0) {
+            \App\Models\Supplier::create([
+                'name' => 'CV Sumber Pangan Lampung',
+                'company' => 'CV Sumber Pangan',
+                'phone' => '08117234567',
+                'address' => 'Jl. Soekarno Hatta, Bandar Lampung',
+            ]);
+            \App\Models\Supplier::create([
+                'name' => 'UD Sembako Jaya',
+                'company' => 'UD Sembako Jaya',
+                'phone' => '081279881122',
+                'address' => 'Pasar Tugu, Bandar Lampung',
+            ]);
+        }
+
+        if (\App\Models\Customer::count() === 0) {
+            \App\Models\Customer::create([
+                'name' => 'Warung Bu Siti',
+                'phone' => '081234567890',
+                'address' => 'Labuhan Ratu, Kedaton',
+            ]);
+            \App\Models\Customer::create([
+                'name' => 'Pak Hendra (Kantin)',
+                'phone' => '085298765432',
+                'address' => 'Kedaton, Bandar Lampung',
+            ]);
         }
     }
 }

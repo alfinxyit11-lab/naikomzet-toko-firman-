@@ -1,5 +1,8 @@
 import { createApp, h } from 'vue';
 import { createInertiaApp } from '@inertiajs/vue3';
+import { applyAppearance } from './composables/useAppearance';
+
+applyAppearance();
 
 createInertiaApp({
     title: (title) => (title ? `${title} — NaikOmzet` : 'NaikOmzet — Smart Cashier Toko Firman'),

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\CashTransaction;
 use App\Models\Order;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -27,6 +28,17 @@ class ReportController extends Controller
             ->get();
 
         $totalRevenue = (int) $orders->sum('total_amount');
+        $totalCost = (int) $orders->sum(
+            fn ($o) => $o->items->sum(fn ($i) => $i->cost_price * $i->quantity)
+        );
+        $grossProfit = $totalRevenue - $totalCost;
+
+        $operationalExpense = (int) CashTransaction::where('type', 'expense')
+            ->whereBetween('created_at', [$from, $to])
+            ->sum('amount');
+
+        $netProfit = $grossProfit - $operationalExpense;
+
         $totalOrders = $orders->count();
         $totalItemsSold = (int) $orders->sum(fn ($o) => $o->items->sum('quantity'));
         $avgOrderValue = $totalOrders > 0 ? (int) round($totalRevenue / $totalOrders) : 0;
@@ -35,16 +47,29 @@ class ReportController extends Controller
             ->flatMap(fn ($o) => $o->items)
             ->groupBy('product_name')
             ->map(function ($group, $name) {
+                $rev = (int) $group->sum('subtotal');
+                $cost = (int) $group->sum(fn ($i) => $i->cost_price * $i->quantity);
                 return [
                     'product_name' => $name,
                     'unit' => $group->first()->unit ?? '-',
                     'total_qty' => (int) $group->sum('quantity'),
-                    'total_revenue' => (int) $group->sum('subtotal'),
+                    'total_revenue' => $rev,
+                    'total_profit' => $rev - $cost,
                 ];
             })
             ->sortByDesc('total_revenue')
             ->values()
             ->take(10);
+
+        // Grafik harian dalam rentang tanggal
+        $chartSeries = $orders
+            ->groupBy(fn ($o) => Carbon::parse($o->created_at)->format('d M'))
+            ->map(fn ($grp, $label) => [
+                'label' => $label,
+                'revenue' => (int) $grp->sum('total_amount'),
+                'profit' => (int) $grp->sum('total_amount') - (int) $grp->sum(fn ($o) => $o->items->sum(fn ($i) => $i->cost_price * $i->quantity)),
+            ])
+            ->values();
 
         return Inertia::render('Admin/Reports', [
             'filters' => [
@@ -54,10 +79,15 @@ class ReportController extends Controller
             ],
             'summary' => [
                 'total_revenue' => $totalRevenue,
+                'total_cost' => $totalCost,
+                'gross_profit' => $grossProfit,
+                'operational_expense' => $operationalExpense,
+                'net_profit' => $netProfit,
                 'total_orders' => $totalOrders,
                 'total_items_sold' => $totalItemsSold,
                 'avg_order_value' => $avgOrderValue,
             ],
+            'chartSeries' => $chartSeries,
             'topProducts' => $topProducts,
             'orders' => $orders,
         ]);
@@ -77,21 +107,24 @@ class ReportController extends Controller
             ->latest()
             ->get();
 
-        $filename = 'laporan-pendapatan-toko-firman-' . $from->format('Ymd') . '-' . $to->format('Ymd') . '.csv';
+        $filename = 'laporan-naikomzet-' . $from->format('Ymd') . '-' . $to->format('Ymd') . '.csv';
 
         return response()->streamDownload(function () use ($orders) {
             $handle = fopen('php://output', 'w');
-            fputcsv($handle, ['Kode Pesanan', 'Tanggal', 'Pelanggan', 'Metode', 'Status', 'Jumlah Item', 'Total (Rp)']);
+            fputcsv($handle, ['Kode Transaksi', 'Tanggal', 'Pelanggan', 'Metode Bayar', 'Status', 'Jumlah Item', 'Omzet (Rp)', 'Modal (Rp)', 'Keuntungan Kotor (Rp)']);
 
             foreach ($orders as $order) {
+                $cost = $order->items->sum(fn ($i) => $i->cost_price * $i->quantity);
                 fputcsv($handle, [
                     $order->order_code,
                     $order->created_at->format('Y-m-d H:i'),
                     $order->customer_name,
-                    $order->delivery_method === 'pickup' ? 'Ambil / Kasir' : 'Antar',
+                    strtoupper($order->payment_method ?? 'cash'),
                     $order->status,
                     $order->items->sum('quantity'),
                     $order->total_amount,
+                    $cost,
+                    $order->total_amount - $cost,
                 ]);
             }
 
